@@ -4,6 +4,7 @@ import logging
 from typing import Any, List, Dict, Optional
 
 import os
+from utils.histogram_matching import apply_histogram_matching
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,14 @@ async def call_hf_predict(url: str, image_bytes: bytes) -> Any:
     Call Hugging Face Space /predict endpoint.
     Tries multiple payload formats (multipart and JSON) to ensure compatibility.
     """
-    base64_img = base64.b64encode(image_bytes).decode("utf-8")
+    # Preprocess image with histogram matching before sending to API
+    import pathlib
+    backend_dir = pathlib.Path(__file__).parent.parent.absolute()
+    cdf_path = os.path.join(backend_dir, "model", "average_cdf.npy")
+    
+    processed_image_bytes = apply_histogram_matching(image_bytes, cdf_path=cdf_path)
+    
+    base64_img = base64.b64encode(processed_image_bytes).decode("utf-8")
     data_url = f"data:image/png;base64,{base64_img}"
     
     headers = {}
@@ -27,7 +35,7 @@ async def call_hf_predict(url: str, image_bytes: bytes) -> Any:
     async with httpx.AsyncClient(timeout=60.0, headers=headers) as client:
         # Attempt 1: Multipart with field 'file'
         try:
-            files = {"file": ("image.png", image_bytes, "image/png")}
+            files = {"file": ("image.png", processed_image_bytes, "image/png")}
             response = await client.post(url, files=files)
             if response.status_code == 200:
                 return response.json()
@@ -36,7 +44,7 @@ async def call_hf_predict(url: str, image_bytes: bytes) -> Any:
 
         # Attempt 2: Multipart with field 'image'
         try:
-            files = {"image": ("image.png", image_bytes, "image/png")}
+            files = {"image": ("image.png", processed_image_bytes, "image/png")}
             response = await client.post(url, files=files)
             if response.status_code == 200:
                 return response.json()
