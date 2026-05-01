@@ -1,4 +1,3 @@
-import "./global.css";
 import React, { useState } from 'react';
 import * as FileSystem from 'expo-file-system';
 import {
@@ -56,6 +55,9 @@ const RENDER_BACKEND_URL = "https://spine-backend-xox7.onrender.com";
 // --- Main App ---
 
 export default function App() {
+  // Move styling initialization inside the component to avoid early-boot crashes
+  require("./global.css");
+
   const [isReady, setIsReady] = useState(false);
   const [currentScreen, setCurrentScreen] = useState<'dashboard' | 'annotation'>('dashboard');
 
